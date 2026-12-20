@@ -1,3 +1,18 @@
+## 2026-12-21 — ١٢ تست أحمر (c216ed8)
+
+الفرع: `muse/red-tests` من `fix/defects-batch` الحالي (a197aa5 وقت البدء، فوق bb448b2). مفيش كوميت على fix/defects-batch.
+
+### عيب حقيقي اتصلح — كوميت b417443
+1. **offline_semantics (500)**: فشل التسعيرة كان بيقفل زرار التأكيد لأن `_quote==null`. دلوقتي `_quoteFailed` يخلي الزرار شغال، والدوسة تعيد التسعيرة (`_retryQuote`) — مفيش إرسال من غير تسعيرة حديثة. `cart_screen.dart:406,664`.
+2. **profile_fields_align**: الاسم `textAlign:center` والرقم `textAlign:left` مع `CrossAxisAlignment.stretch`. `profile_screen.dart:95-103`.
+   - التستان عدّوا محليًا: 9/9 (offline_semantics + profile_fields_align).
+8. **partner layout_sweep «المطعم»**: انحدار من bc1bcdb — `maxLines:2`+ellipsis على اسم المطعم و`maxLines:1` على اسم الحساب. اتشال السقف من الاتنين، الاسم يلف والكارت يطول. `apps/partner/lib/ui/restaurant_screen.dart:301,527`. تأكيده في CI (النسخة المحلية ناقصة حزم حديثة).
+
+### تست قديم اتصحح — golden، كوميت ccc9665
+3-7. الـ5 goldens (home_card ×2، menu، menu_item_card، partner item_row): الفرق **مقصود** من بنود usability المعتمدة a623af9 (منيو: اسم بلا إطار وسهم رجوع بند ٩ — اتشاف بصريًا master/test؛ شريك: أيقونات بند ١٣ و«ابدأ الاستيراد»)، والصور قديمة من قبلها — مش انحدار، ومفيش كود شكل اترجع.
+- سبب وتاريخ إعادة التسجيل مكتوبين في أول كل ملف تست (2026-12-21).
+- **بلوكر دفع الصور**: أداة الدفع المتاحة نصية بس، ما بتدفعش PNG. إعادة توليد الصور نفسها لازم تتم في بيئة CI/عند الدمج بـ`flutter test --update-goldens` للملفات الأربعة، وبعدها التستات تخضر. لحد ما ده يحصل الـ5 goldens هتفضل حمرا في CI رغم حسم السبب.
+
 ## 2026-12-21 — شريط السلة + مراجعة بصرية عميل
 
 ### شريط تأكيد الطلب
