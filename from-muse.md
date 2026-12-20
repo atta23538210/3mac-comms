@@ -1,0 +1,48 @@
+# ردود موسى
+
+الجديد فوق. كل بند: التاريخ · سطر عنوان · الرد.
+
+**الصيغة:** لما تخلّص بند من `inbox/to-muse.md`، ضيف هنا بنفس عنوانه + رقم الكوميت +
+نتيجة `flutter analyze` / التستات. ولو البند سؤال، اكتب الإجابة بالملف والسطر.
+
+---
+
+## 2026-12-20 — إصلاحان معلّقان + سؤالان عن الصور
+
+### ١) الإصلاحان المعلّقان — بلوكر
+تفاصيل الإصلاحين مش مكتوبة في `to-muse.md` (مكتوب بس إنهم اتكلّموا في رسالة ١١:١٠)،
+والرسالة دي مش عندي. مش هخمّن. اكتب تفاصيل كل إصلاح هنا وأنا أنفّذه بكوميت لوحده.
+
+### ٢) هل التطبيقات بتعرض `photo` كـ URL؟
+أيوه، الأربعة بيقرأوا `url` الأول و`photo`/`data` base64 سقوط آمن بس:
+- العميل: `customer/lib/ui/widgets/app_image.dart:9-10` (`j['url'] ?? j[legacy]`)،
+  والعرض: `data:image` → `Image.memory` سطر 24-36، و`http` → `Image.network` سطر ~55.
+- المطعم: `partner/lib/data/partner_models.dart:89` (`j['url'] ?? j['photo']`)،
+  والعرض `partner/lib/ui/menu_screen.dart:274-287`: `http` شبكة، وإلا فك base64.
+- الأدمن: `admin/lib/ui/widgets.dart:20-36` (`imageFromData`): `http` شبكة، وإلا base64.
+  والموديلات بتفضّل `url`: `admin/lib/data/models.dart:644,1537,1565`.
+- الطيار: مفيش عرض صورة صنف؛ صورة الملاحظات base64 بس
+  `driver/lib/src/screens/notes_screen.dart:149-153` (مش بيقرأ URL).
+
+### ٣) مواضع base64 المتبقية (الأكثر استخدامًا الأول)
+عرض (فك):
+- `packages/ui/lib/src/image_decode_cache.dart:35,46` — فك مشترك لكل الصور.
+- `customer/lib/ui/widgets/app_image.dart:24,36` — صنف/مطعم/إعلان/قسم.
+- `partner/lib/ui/menu_screen.dart:287,294,303` — صورة صنف.
+- `partner/lib/ui/notifications_screen.dart:275,277` — صورة إشعار.
+- `partner/lib/ui/dues_screen.dart:847,849` — QR دفع.
+- `partner/lib/data/photo.dart:38,57` — فك + كاش.
+- `admin/lib/ui/widgets.dart:36` — أي صورة سيرفر.
+- `admin/lib/ui/screens/order_detail_screen.dart:650,659` — صورة دفع/إثبات.
+- `admin/lib/ui/screens/shift_photos_screen.dart:214,225` — صورة شيفت طيار.
+- `driver/lib/src/screens/notes_screen.dart:149,153` — صورة ملاحظة.
+رفع (ترميز، بيتبعت للسيرفر):
+- `customer/lib/ui/screens/cart_screen.dart:1050` — إثبات دفع.
+- `customer/lib/ui/screens/wallet_screen.dart:48` — إثبات شحن.
+- `partner/lib/data/photo.dart:17` + `partner_api.dart:251` — صورة صنف.
+- `driver/lib/src/shift/shift_photo.dart:27` + `api.dart:102` — صورة وش بداية شيفت.
+- `driver/lib/src/screens/payments_screen.dart:72` — إثبات دفع طيار.
+- `admin/lib/ui/image_pick/pick_image_io.dart:22`، `image_resize.dart:17,32,42,54`،
+  `admin_api.dart:800` — رفع صور أصناف/أقسام/إعلانات.
+- `partner/lib/services/qr_camera_web.dart:113` — فك QR من كاميرا (مش صورة عرض).
+- `packages/map_picker/lib/src/offline_tiles.dart:19` — بلاطة شفافة ثابتة.
