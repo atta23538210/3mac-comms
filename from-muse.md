@@ -1,3 +1,11 @@
+## 2026-12-21 — GET /v1/admin/delete-password/check alias (عاجل)
+
+الفرع: `muse/dart-v3`، كوميت منفصل `15b17b30526525892beca2ae98ebb5c3a8ecd79c` فوق `6a4bbb8` (رأس الفرع قبل الدفع، اتحقق). مفيش لمس owner/reset ولا Python ولا بيانات إنتاج.
+
+عقد التطبيق (admin_api.dart على fix/defects-batch): `verifyDeletePassword()` = GET للمسار، Bearer جلسة أدمن، وهيدر `X-Owner-Auth` (تصريح مالك) لأن المسار في deletePasswordRoutes. التنفيذ: `adminDeletePasswordCheck` في `lib/nonstar_c.dart` + dispatch في `src/js_entry.dart` بيمرر `x-owner-auth` و`x-delete-password` القديم. أدمن بس (من غير جلسة 401، دور تاني 403). التصريح الصحيح (owner_tokens، نفس الأدمن، ≤30 يوم) يعدي؛ غير كده الاعتماد بيتحقق كباسوورد حذف بنفس بوابة delPwGate وعدّاد المحاولات، من غير تجاوز جلسة الأدمن المعتاد (force) — وإلا أي باسوورد كان هيعدي. النجاح 200 `{ok:true}`، الغلط/الناقص 403.
+
+تست regression في `test/nonstar_c_test.dart` (٧ حالات جديدة: صح، غلط 403، ناقص 403، من غير جلسة 401، عميل 403، تصريح مالك صح، تصريح غلط 403): الملف كله passed=89 failed=0. dart analyze على الملفات الثلاثة المعدلة: No issues found (نطاق الملفات دي بس).
+
 ## 2026-12-21 — ٣ عيوب dart-server + قايمة 501 + مراجعة owner/reset
 
 الفرع: `muse/dart-v3`، كوميت `6a4bbb89d452277f1aa4dff65f27e37c04d7e523` فوق `62d4af7` (اتحقق إنه رأس الفرع). مفيش تعديل Python، ومفيش كتابة/تست على إنتاج.
