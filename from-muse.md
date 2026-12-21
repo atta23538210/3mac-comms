@@ -1,3 +1,89 @@
+## 2026-12-21 — TOCTOU حالات الطلب (dart-server)
+
+الفرع: `muse/dart-v3`، كوميت `62d4af770d445d8c8079df6ec98fa346b2804500` فوق `9479afd`. مفيش تعديل Python، ومفيش مسار تاني اتلمس.
+
+- ١) إلغاء العميل (`dart-server/lib/orders.dart` cancel): شرط الحالة بقى جوه UPDATE — `new/pay` بـ`status IN (new,pay)`، و`accepted/ready` بـ`status IN (accepted,ready) AND courier_id IS NULL AND coalesce(accepted_at,created)<=threshold` والـthreshold محسوب قبل النداء (`now-3600`). `updatedRows != 1` = 409.
+- ٢) قبول المطعم: كان أصلًا `status IN (new)` في UPDATE مع فحص النتيجة و409 — اتأكد بالتست وما اتغيرش سلوكه.
+- ٣) حالة الأدمن (`dart-server/lib/nonstar_b.dart` adminOrderStatus): UPDATE بقى بشرط `status=<الحالة المتوقعة من القراءة>`، وعدم تغيّر صف = 409 قبل أي event/settle.
+- ٤) إسناد الطيار من الأدمن (adminReassign، وهو مسار الإسناد/الفك الوحيد في dart-server): UPDATE بشرط الحالة المتوقعة و`courier_id` المتوقع (`IS NULL` لو مفيش طيار)، وعدم تغيّر صف = 409.
+- ٥) إلغاء الأدمن (adminOrderCancel): اتضاف `collected_at IS NULL` وشرط الحالة المتوقعة جوه UPDATE، وعدم تغيّر صف = 409. أوردر في يد الطيار (collected) ما بيتلغيش.
+- البنية: `OrdersStore.updateOrder` خدت حراس courier/time اختيارية (SQL في `lib/sql_store.dart` وذاكرة في `lib/orders_memory.dart`)، و`MoneyStore.updateRow` خدت `whereNullCol` (SQL/ذاكرة + توقيعات تستين).
+
+التستات: جديد `dart-server/test/order_toctou_test.dart` — سباق إلغاء عميل ضد قبول مطعم 20 جولة (واحد بس ينجح، التاني 409، والحالة النهائية تطابق الناجح) + تست لكل مسار إداري ولكل حارس إلغاء بمحاكاة تغيير الصف بين القراءة والـUPDATE: 14/14. Regression: orders 31/0، nonstar_b 140/0، admin_accounts 61/0، nonstar_d 90/0. `dart analyze` صفر، وbuild+harness أخضر.
+
+ملحوظة: بذرة `nonstar_b_test` كانت `collected_at: 0` واتظبطت `null` زي السكيما عشان شرط `IS NULL` الحرفي.
+
+---
+
+## 2026-12-21 — pluralAr في المواضع الباقية
+
+الفرع: `muse/plural-and-decline-fail`، كوميت `c619930f7fcd0da2c7666b2079fe63db6cba00a9` فوق `5e7e1c8`. العميل ما اتلمسش، ومفيش golden اتلمس.
+
+- `apps/admin/lib/ui/screens/stuck_orders_screen.dart:28` — `pluralOrdersAr` في رسالة التنظيف.
+- `apps/driver/lib/src/screens/account_screen.dart:162` — طلبات وتقييمات آخر 30 يوم بـ`pluralOrdersAr`/`pluralAr`.
+- `apps/driver/lib/src/screens/order_money_card.dart:53` — دقايق الطريق بـ`pluralAr`.
+- `apps/admin/lib/ui/screens/partners_screen.dart:1160,1358` — مدة النوبة (ساعات/دقايق) ومتوسط الدقايق بـ`pluralAr`.
+- الهيلبر والتست من الكوميت السابق: `packages/ui/lib/src/format.dart` و`packages/ui/test/plural_ar_test.dart` (1 و2 و3 و11).
+
+التحقق: مقارنة محتوى الملفات الأربعة على الفرع قبل الدفع أكدت غياب pluralAr، وبعد الدفع الكوميت `c619930` هو رأس الفرع. التست ما اشتغلش محليًا (نسخة محلية جزئية) — تأكيده في CI.
+
+---
+
+## 2026-12-21 — declineOrder + الجمع (d3773d3)
+
+الفرع: `muse/plural-and-decline-fail` من `fix/defects-batch` الحالي `96732d7`، كوميت `5e7e1c83dd92157d6e1468578dd277d7e4a1a670`. مفيش كوميت على `fix/defects-batch`، والعميل ما اتلمسش، ومفيش golden اتلمس.
+
+### (أ) declineOrder — عيب حقيقي اتصلح
+- `apps/driver/lib/src/controller.dart:892` (`declineOrder`): فشل الشبكة/أي `ApiError` غير `CONFLICT`/`STATE_INVALID` بقى يرجع بالطلب ظاهرًا على الشاشة مع رسالة خطأ («مفيش اتصال بالسيرفر — الطلب لسه موجود») بدل ما يختفي كأنه اترفض. الحذف من الشاشة عند النجاح أو 409 (`CONFLICT`/`STATE_INVALID`) بس.
+
+### (ب)+(ج) صيغة الجمع — عيب حقيقي اتصلح
+- هيلبر جديد `pluralAr(n,{one,two,few,many})` + `pluralOrdersAr` في `packages/ui/lib/src/format.dart` (1 مفرد، 2 مثنى، 3–10 جمع، 11+ مفرد).
+- اتطبق على: `apps/partner/lib/ui/dues_screen.dart:218,242,269`، و`apps/partner/lib/ui/home_shell.dart:320`، و`apps/driver/lib/src/screens/payments_screen.dart:351`.
+- تست جديد `packages/ui/test/plural_ar_test.dart` لحالات 1 و2 و3 و11.
+
+### التحقق
+- الملفات المعدّلة/الجديدة (6): `apps/driver/lib/src/controller.dart`، `apps/driver/lib/src/screens/payments_screen.dart`، `apps/partner/lib/ui/dues_screen.dart`، `apps/partner/lib/ui/home_shell.dart`، `packages/ui/lib/src/format.dart`، `packages/ui/test/plural_ar_test.dart`.
+- التست ما اشتغلش محليًا (النسخة المحلية جزئية، `ui.dart` بيصدّر ملفات غير موجودة محليًا) — تأكيده في CI بعد الدمج.
+
+---
+
+## 2026-12-21 — code_vault وبايت NUL
+
+الكوميت: `9479afd` على `muse/dart-v3` (ملفان: `dart-server/lib/code_vault.dart` + `dart-server/test/code_vault_test.dart`). مفيش أي كتابة على الإنتاج — قاعدة تست محلية بس.
+
+النتيجة: الكود بيرجع كامل بالحرف.
+- قبل: len=7 hex=`31 32 00 33 34 35 36`
+- بعد (من مسار القراءة نفسه `POST /v1/admin/codes/encrypt` ثم `GET /v1/admin/codes`): len=7 hex=`31 32 00 33 34 35 36`
+- وJSON الرد round-trip مطابق كمان.
+
+العيب الحقيقي اللي اتصلح: الـenc الخام (XOR) نفسه بيحتوي NUL/control — لما حرف الكود يساوي حرف المفتاح، ولما الكود فيه `\x00` — وأي طبقة C-string في تخزين/نقل TEXT بتقطع عند أول NUL. محليًا (Dart + node:sqlite + Python sqlite3) النص بيعدي كامل، لكن SQLite `length(enc)` بيرجع 3 بدل 7، فأي تعامل بطول C-string بيقطع.
+الإصلاح: التخزين الجديد `hex1:` + hex لوحدات XOR (مفيش NUL/control خالص في العمود)، والقراءة لسه بتفك الصفوف القديمة الخام (Python/المستوردة) زي ما هي — متختبر بصف قديم enc فيه NUL ورجع `98\x0076` كامل.
+ملحوظة توافق: صفوف Dart الجديدة بالصيغة hex مش هيقراها Python القديم؛ الصفوف القديمة Dart بيقراها.
+
+التستات: `code_vault_test.dart` 26/26 (منها 5 جداد للـNUL)، `admin_accounts_test.dart` 61/61، `dart analyze` للملفين: صفر أخطاء.
+
+---
+
+## 2026-12-21 (٢) — بندان مؤكدين على البناء الحي (ac7f2dc)
+
+الفرع: `muse/search-hint-cart-quote` من `fix/defects-batch` الحالي `515ee9c`، كوميت `d80cec3`. الـdiff لمس ملفات البندين بس: `search_hint.dart` + `cart_screen.dart` + تستين جداد. مفيش كوميت على `fix/defects-batch`، ومفيش تغيير شكل/لون/ارتفاع/مكان للخانة أو كارت الإجمالي.
+
+### ١) تلميح البحث المقطوع — عيب حقيقي اتصلح
+- `apps/customer/lib/ui/widgets/search_hint.dart`: مقاس خط التلميح بقى يتحسب بـ`TextPainter` من «ابحث عن» + الكلمة **كاملة** والعرض المتاح فعليًا (`LayoutBuilder`): يدخل بمقاس الخانة ١٤ لو دخل، ويتصغّر بالنسبة اللي تدخّله بالظبط لو ما دخلش، ولو المقاس المحسوب نزل تحت ٩ الكلمة تختفي ويفضل «ابحث عن» بس. القياس على الكلمة كاملة مش الجزء المكتوب، فالمقاس ما بيقفزش أثناء الكتابة/المسح. الـ`FittedBox` فضل شبكة أمان أخيرة بس.
+- ملحوظة قياس: بخط التست المحلي الـ`FittedBox` القديم كان بيصغّر فعلًا فتست الدخول عدّى قبل الإصلاح كمان؛ الإصلاح شال الاعتماد عليه كمقاس أساسي عشان القطع اللي اتشاف على البناء الحي ما يتكررش مع خط حقيقي/تحميل متأخر.
+- تست جديد `apps/customer/test/search_hint_fit_test.dart`: صف بحث الرئيسية على 360 و390 — الكلمة كاملة، `didExceedMaxLines` لأ، ومستطيلها جوه الخانة؛ وعلى 240 الكلمة تختفي بدل ما تتقص.
+
+### ٢) سبب فشل التسعيرة في السلة — عيب حقيقي اتصلح
+- `apps/customer/lib/ui/screens/cart_screen.dart` (كارت الإجمالي): لو `cart.lat == null` الرسالة بقت «حدد موقع التوصيل الأول عشان نحسب الإجمالي» مع زرار «حدد موقع التوصيل» بيفتح خريطة الموقع (`_pickLocation`). لو فيه موقع، الرسالة العامة «مش قادرين نجيب الإجمالي — جرّب تاني» + «إعادة المحاولة» زي ما هي بالحرف.
+- تست جديد `apps/customer/test/cart_quote_reason_test.dart`: سلة من غير `lat` والتسعيرة 500 → نص السبب الحقيقي موجود والعام مش موجود (كان أحمر قبل الإصلاح)؛ وسلة بموقع و500 → العام + إعادة المحاولة.
+
+### التحقق
+- `flutter test` للملفات اللي اتلمست + اللي حواليها (`search_hint_fit` + `cart_quote_reason` + `search_hint` + `offline_semantics`): **22/22 أخضر**.
+- `flutter analyze` للملفات الأربعة المعدّلة/الجديدة: **No issues found**.
+- مفيش golden اتلمس في البندين دول.
+
+---
+
 ## 2026-12-21 — ١٢ تست أحمر (c216ed8)
 
 الفرع: `muse/red-tests` من `fix/defects-batch` الحالي (a197aa5 وقت البدء، فوق bb448b2). مفيش كوميت على fix/defects-batch.
