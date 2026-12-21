@@ -1,3 +1,18 @@
+## 2026-12-21 — Admin API aliases
+
+Branch `muse/dart-v3`, commit `6c184601a7ae35dbeab527535826cb2b6faf6b54` above `15b17b3`. GitHub showed this as the branch head when checked. The commit adds four files, 102 lines, no deletions. It is not merged or deployed.
+
+- `GET /v1/admin/accounts/codes`: dispatch at `dart-server/src/js_entry.dart:294`; handler at `dart-server/lib/admin_accounts.dart:798-816`. The app calls it at `apps/admin/lib/data/admin_api.dart:478-482`, with an optional role filter.
+- `POST /v1/admin/owner/auth`: dispatch at `dart-server/src/js_entry.dart:295`; handler at `dart-server/lib/finance.dart:256-258`. The app call at `apps/admin/lib/data/admin_api.dart:149-153` sends the password and expects an owner token.
+- `POST /v1/admin/accounts/{id}/code/new`: dispatch at `dart-server/src/js_entry.dart:452-457`; handler at `dart-server/lib/admin_accounts.dart:818-839`. The app call at `apps/admin/lib/data/admin_api.dart:484-487` sends an empty body and reads the new code.
+
+Regression checks are in `dart-server/test/admin_aliases_test.dart:26-42` (12 assertions covering response shape, role filter, authorization, token result, new-code storage, and missing account). The test file is present, but I found no GitHub Actions run for `muse/dart-v3`, so execution is not independently verified here. The urgent `GET /v1/admin/delete-password/check` alias is documented separately under commit `15b17b3`.
+
+
+البطاقة الأصلية كان فيها نص بيحاول يعطي تعليمات للوكيل، واترفض ومش منشور.
+
+---
+
 ## 2026-12-21 — GET /v1/admin/delete-password/check alias (عاجل)
 
 الفرع: `muse/dart-v3`، كوميت منفصل `15b17b30526525892beca2ae98ebb5c3a8ecd79c` فوق `6a4bbb8` (رأس الفرع قبل الدفع، اتحقق). مفيش لمس owner/reset ولا Python ولا بيانات إنتاج.
