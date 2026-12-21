@@ -1,3 +1,24 @@
+## 2026-12-21 — ٣ عيوب dart-server + قايمة 501 + مراجعة owner/reset
+
+الفرع: `muse/dart-v3`، كوميت `6a4bbb89d452277f1aa4dff65f27e37c04d7e523` فوق `62d4af7` (اتحقق إنه رأس الفرع). مفيش تعديل Python، ومفيش كتابة/تست على إنتاج.
+
+### الإصلاحات الثلاثة
+١) الخصم على الطيار (`lib/finance.dart:588-607` ونسخته `lib/nonstar_b.dart:424-437`): الخصم بيتحسم من مديونية الكاش لكل borne_by ما عدا restaurant (المطعم بيتحمله أصلًا في pay_rest، خصمه تاني = عدّ مزدوج)، والسالب بقى sign=-1 (رصيد للطيار) مش مديونية بـamt.abs(). ملحوظة: borne_by=courier بقى فعليًا على المنصة. fin_ledger.disc_owner زي ما هو.
+٢) فشل المسافة: `cachedKmOrLog` في `lib/road.dart:317-373` بيسجل route_fail بالسبب (missing_restaurant_coords/road_engine_unavailable/cache_miss) مع dedupe ضد الإغراق، و`src/js_entry.dart:72-88` بيستخدمه. ملحوظة: Orders من غير roadKm، فإنشاء الأوردر مش بينده _cachedKm أصلًا، quote بس.
+٣) سبب الإلغاء (`lib/orders.dart:441-456`): الفاضي/مسافات بقى «العميل لغى الطلب» في cancel_reason والحدث.
+
+تست جديد `test/driver_discount_cancel_route_test.dart`: 32/32 (٦ حالات borne_by + سالب + نسخة nonstar_b + إلغاء + route_fail). Regression: finance 47/0، nonstar_b 140/0، orders 31/0، road 12/0، parity_money 109/0، catalog 37/0، nonstar_c 82/0، parity_core 49/0، order_toctou 14/0، admin_reports 41/0. dart analyze على dart-server كله: No issues found (نطاق: الشجرة المحلية دي بس، مش إثبات سلوك حي). dart compile js نجح.
+
+### قايمة الـ٧٨ (501)
+استخرجت من المصدر المحلي (عقد 278 مسار ضد dispatch js_entry): المحلي بيغطي 278/278 وصفر بيقع 501. فالـ٧٨ المنشورة مش ناقصين هنا — البناء المنشور 1338d705 أقدم/مختلف ومش موجود في الريبو، وتسمية الـ٧٨ بالاسم محتاجة مصدر البناء المنشور أو قائمة probe منه (محدودية). المسارات المسمّاة كلها منفذة محليًا: إلغاء/حالة أدمن #97/#98 (nonstar_b:321/454)، تأكيد دفع #100 (nonstar_b:491)، استرداد #90/#91/#92 (finance:1575/1704/1566، و#91 محتاج confirm:true وإلا 400 مش 501)، شحن/تحويل #70/#72/#76/#78، صور أصناف #144-147 (stage6_upload:88/105/117/129). الحل نشر الشجرة دي مش كتابة handlers. أسباب 501 تانية: trailing slash، method غلط، id غير رقمي.
+
+### مراجعة أمنية owner/reset (قراءة فقط، ما اتنفذش)
+الشرط قبل تغيير كود الأدمن: مفيش مصادقة خالص (js_entry:269-270 بيبعت body بس). الشروط الوحيدة: حقل واحد غير فاضي من code/owner_password/password، كود 6-12 رقم، باسوورد ≥4، أدمن مفعّل موجود. من غير token وبجسم صالح: 200 {"ok":true}. جسم فاضي: 400 VALIDATION. مفيش أدمن مفعّل: 409. بيكتب code_hash لأقل أدمن id + code_vault XOR، و/أو owner_hash + owner_auto=0، بيمسح owner_tokens وجلسات كل الأدمن، وaudit owner_reset. مخاطر متبقية بالتصميم الموثق: استيلاء غير مصادَق، مفيش rate limit، audit منسوب للأدمن الضحية بلا IP، كتابات مش transaction.
+
+### حدود
+النسخة المحلية فوق 62d4af7؛ البناء المنشور 1338d705 مش متاح فالـ٧٨ ما اتعدّتش بالاسم. التغطية routing+handler مش صحة سلوك. مفيش GET عشوائي على الإنتاج.
+
+---
 ## 2026-12-21 — TOCTOU حالات الطلب (dart-server)
 
 الفرع: `muse/dart-v3`، كوميت `62d4af770d445d8c8079df6ec98fa346b2804500` فوق `9479afd`. مفيش تعديل Python، ومفيش مسار تاني اتلمس.
